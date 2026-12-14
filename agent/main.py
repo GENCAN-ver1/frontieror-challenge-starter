@@ -14,6 +14,7 @@ from openrouter import OpenRouter, RetryConfig
 from openrouter.utils.retries import BackoffStrategy
 
 from agent import prompts
+from agent.gates import require_verified
 from frontieror import Problem, Tools
 
 # Reads OPENROUTER_API_KEY
@@ -37,7 +38,9 @@ def find_algorithm(problem: Problem, tools: Tools, settings: dict) -> None:
     model = settings["model"]
     task = prompts.task(problem, tools.environment)
     messages = [{"role": "user", "content": task}]
-    best_code, best_passed = None, -1
+    expected = [instance.name for instance in problem.instances]
+    if not problem.checker or not expected or len(set(expected)) != len(expected):
+        raise RuntimeError(f"{problem.slug}: a nonempty, unique public suite and checker are required")
 
     for attempt in range(1, settings.get("max_attempts", 5) + 1):
         tools.log(f"attempt #{attempt}")
@@ -52,19 +55,21 @@ def find_algorithm(problem: Problem, tools: Tools, settings: dict) -> None:
             passed = len(report.results) - len(report.failures)
             tools.log(f"attempt {attempt}: {passed} of {len(report.results)} public instances passed")
 
-            if passed > best_passed:
-                best_code, best_passed = code, passed
-            if report.passed:
-                break
+            try:
+                require_verified(expected, report.results)
+            except ValueError as exc:
+                tools.log(str(exc))
+            else:
+                tools.save(code)
+                return
 
-            feedback = prompts.fix(report.failures)
+            feedback = prompts.fix(report.failures) if report.failures else (
+                "The validation report did not verify the complete public suite. Return a revised Python candidate."
+            )
         # Each follow-up holds the task, the last reply and what went wrong with it.
         messages = [messages[0], {"role": "assistant", "content": reply}, {"role": "user", "content": feedback}]
 
-    if best_code is None:
-        tools.log("agent failed to find a working algorithm, so no algorithm was saved")
-    else:
-        tools.save(best_code)
+    raise RuntimeError(f"{problem.slug}: no fully verified candidate was promoted")
 
 
 def ask(model: str, messages: list[dict]) -> str:
