@@ -69,5 +69,9 @@ def find_algorithm(problem: Problem, tools: Tools, settings: dict) -> None:
 
 def ask(model: str, messages: list[dict]) -> str:
     """The model's reply. Some reasoning models answer in `reasoning` and leave `content` empty."""
+    if model.startswith("codex/"):
+        from agent import codex_source
+
+        return codex_source.ask(model.removeprefix("codex/"), messages)
     message = client.chat.send(model=model, messages=messages).choices[0].message
     return message.content or message.reasoning or ""
