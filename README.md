@@ -1,79 +1,15 @@
-# FrontierOR Challenge starter
+# GENCAN FrontierOR | Main track
 
-A starting point for the [FrontierOR Challenge](https://frontieror-challenge.com): an example LLM agent that writes an
-algorithm for each problem, and a toolkit that tests the algorithms like the challenge's sandbox and submits them.
+GENCAN competes on **Main only**. The sole active competition baseline is [`baseline/main-alpha`](https://github.com/GENCAN-ver1/frontieror-challenge-starter/tree/baseline/main-alpha). Use a separate branch from that baseline for Testing results. The default Git branch is not the competition track.
 
-```bash
-uv run frontieror init             # sign in, download the problems, set up the algorithm environment
-uv run frontieror find-algorithms  # your agent writes algorithms/<slug>/solve.py for each problem
-uv run frontieror test             # run the algorithms on the public instances
-uv run frontieror submit --wait    # submit and wait for the score
-```
+## Testing runbook
 
-You need:
+1. Reuse the current initialized workspace. Run `uv run frontieror init` only on first setup or to fetch a new round. Check that the portal reports Main.
+2. On the baseline checkout, run `uv run frontieror test barnhart2000 --docker`. The deterministic control does not require a model key. Record the checker verdict, recomputed objective and elapsed time.
+3. Compare model-generated algorithms in separate checkouts using the [benchmark plan](https://github.com/GENCAN-ver1/frontieror-challenge-starter/blob/baseline/main-alpha/benchmark/main-alpha.md). Keep prompts and attempt limits fixed. Run the checker before expanding to the rest of Testing.
+4. Commit only team-owned code, configuration and sanitized results. Never commit `.env`, tokens or downloaded competition data. Testing is local-only until Bowen authorizes a competition submission.
 
-- [uv](https://docs.astral.sh/uv/)
-- macOS or Linux (on Windows, use [WSL](https://learn.microsoft.com/en-us/windows/wsl/install))
-- an account and a team on the [challenge site](https://frontieror-challenge.com)
-- an [OpenRouter](https://openrouter.ai/keys) key for the example agent's model calls
-- Docker (optional), only needed for `--docker`
-
-`uv run` installs everything else on first use, including Python 3.14.
-
-## Getting started
-
-Register on the [challenge site](https://frontieror-challenge.com), then run:
-
-```bash
-uv run frontieror init
-```
-
-It signs you in through the browser, downloads the problems and sets up the algorithm environment.
-
-### Write your agent
-
-Your agent lives in the `agent/` folder. Start by inspecting the `find_algorithm` function in `agent/main.py`:
-
-```python
-def find_algorithm(problem: Problem, tools: Tools, settings: dict) -> None: ...
-```
-
-This function receives a problem description and must write an algorithm: Python code that defines the function:
-
-```python
-def solve(instance: dict, time_limit_s: int) -> dict: ...
-```
-
-where `instance` is an instance of the given problem and `time_limit_s` is a strict time limit in seconds.
-
-Once the agent has written the algorithm, it must save it with `tools.save(code)`. The toolkit adds the part that
-reads the instance, calls `solve` and writes the solution.
-
-The `find_algorithm` included in this starter asks a model for code, tests it, and asks for fixes until it works. Use
-it as a starting point.
-
-To run your agent on every problem, use the following command, which calls `find_algorithm` for each problem:
-
-```bash
-uv run frontieror find-algorithms
-```
-
-### Test and submit
-
-To test your algorithms on the public instances, run:
-
-```bash
-uv run frontieror test
-```
-
-Then submit them with:
-
-```bash
-uv run frontieror submit --wait
-```
-
-`--wait` waits for the server-side evaluation and prints your final score. The evaluation can take a while
-depending on the current server load. Keep in mind that your team has a limited number of submissions per day.
+The official [Main example](https://frontieror-challenge.com/docs/main/example-code) documents initialization and Docker parity. The starter's OpenRouter adapter needs a key only when generating algorithms.
 
 ## Project structure
 
@@ -96,10 +32,7 @@ Run these commands as `uv run frontieror <command>`:
   on several at once. If `data/` is from an earlier round, it warns and asks first; `--yes` runs without asking.
 - **`test [slug...] [--docker]`** runs each algorithm on the public instances and checks its output: the format, and
   feasibility with the problem's checker when it is published.
-- **`submit [--yes] [--acknowledge-missing] [--wait]`** submits for your team's track:
-  - Main track: uploads `algorithms/` with your extra packages. The site runs them on the private instances.
-  - Self-hosted track: runs your algorithms here on the private instances and uploads the solutions, within the
-    round's submission window.
+- The competition upload is outside this Testing runbook. See the [official Main submission flow](https://frontieror-challenge.com/docs/main/submission-flow) only after approval.
 
 ## How algorithms run
 
@@ -116,7 +49,7 @@ python solve.py --problem <slug> --instance <instance.json> --output <solution.j
 
 `test` checks that the algorithm finishes in time and that its output has the right format. When the problem's
 checker is published, as in the testing stage and Stage 1, `test` then runs it on the solution, as the sandbox does: it
-verifies every constraint and recomputes the objective. The score comes from `submit --wait`.
+verifies every constraint and recomputes the objective. A local test does not produce a competition score.
 
 By default, algorithms and checkers run directly on your machine, without the sandbox's isolation. `--docker` runs
 them in the challenge's Docker images with the sandbox's limits: algorithms in python-3.14, checkers in python-3.12.
